@@ -11,7 +11,9 @@ from passguard.vault import Vault, VaultError
 # Version .exe : coffre dans le dossier utilisateur ; sinon à la racine du projet.
 FOLDER = Path.home() / "PassGuard" if getattr(sys, "frozen", False) else Path(__file__).parent.parent
 TIMEOUT = 300
-INK, TEAL, PALE, MUTED = "#12343b", "#1d6f75", "#f3f7f7", "#5b7074"
+INK, TEAL, PALE, MUTED = "#141936", "#5b45e0", "#0c0f24", "#9aa3cf"
+PANEL, TEXT, LINE = "#171d40", "#eef0ff", "#2b3266"
+GREEN, AMBER, RED = "#3ddc97", "#ffc857", "#ff6b7a"
 FONT = "Segoe UI"
 
 
@@ -44,8 +46,8 @@ class App(tk.Tk):
         self.path, self.vault, self.frame, self.copied = path, None, None, None
         self.seen = time.time()
         self.title("PassGuard")
-        self.geometry("%dx%d" % (self.px(720), self.px(500)))
-        self.minsize(self.px(640), self.px(420))
+        self.geometry("%dx%d" % (self.px(1120), self.px(700)))
+        self.minsize(self.px(1000), self.px(640))
         self.apply_style()
         self.bind_all("<Any-KeyPress>", self.touch)
         self.bind_all("<Any-ButtonPress>", self.touch)
@@ -58,19 +60,19 @@ class App(tk.Tk):
 
     def apply_style(self):
         self.configure(bg=PALE)
+        self.option_add("*Background", PANEL)
+        self.option_add("*Foreground", TEXT)
         style = ttk.Style(self)
         style.theme_use("clam")
-        style.configure(".", background=PALE, foreground=INK, font=(FONT, 10))
-        style.configure("TButton", padding=(12, 6), background="white", bordercolor="#c3d4d6")
-        style.map("TButton", background=[("active", "#dcebec")])
-        style.configure("Accent.TButton", background=TEAL, foreground="white", bordercolor=TEAL)
-        style.map("Accent.TButton", background=[("active", INK)])
-        style.configure("Danger.TButton", foreground="#a52a1a")
-        style.configure("TEntry", padding=6, fieldbackground="white")
-        style.configure("Treeview", rowheight=self.px(32), background="white",
-                        fieldbackground="white", borderwidth=0)
-        style.configure("Treeview.Heading", font=(FONT, 10, "bold"), padding=8, relief="flat")
-        style.map("Treeview", background=[("selected", TEAL)], foreground=[("selected", "white")])
+        style.configure(".", background=PALE, foreground=TEXT, font=(FONT, 10),
+                        bordercolor=LINE, lightcolor=LINE, darkcolor=LINE)
+        style.configure("TButton", padding=(12, 6), background=PANEL)
+        style.map("TButton", background=[("active", LINE)])
+        style.configure("Accent.TButton", background=TEAL)
+        style.map("Accent.TButton", background=[("active", "#7560f5")])
+        style.configure("TEntry", padding=6, fieldbackground=INK, insertcolor=TEXT)
+        style.map("TEntry", fieldbackground=[("readonly", PANEL)])
+        style.map("TCheckbutton", background=[("active", PALE)])
 
     def new_frame(self):
         if self.frame:
@@ -118,60 +120,159 @@ class App(tk.Tk):
             ttk.Label(box, text="12 caractères minimum. Il ne peut pas être récupéré.",
                       foreground=MUTED).pack(pady=(8, 0))
 
-    def button(self, parent, text, command, style="TButton", side="left"):
-        ttk.Button(parent, text=text, command=command, style=style).pack(side=side, padx=3)
+    def label(self, parent, text, size=10, color=TEXT, bold=False, bg=PANEL, **pack):
+        widget = tk.Label(parent, text=text, bg=bg, fg=color,
+                          font=(FONT, size, "bold" if bold else "normal"))
+        widget.pack(**(pack or {"anchor": "w"}))
+        return widget
+
+    def flat(self, parent, text, command, bg=PANEL, **pack):
+        widget = tk.Button(parent, text=text, command=command, bg=bg, fg=TEXT, relief="flat", bd=0,
+                           activebackground=TEAL, activeforeground=TEXT, cursor="hand2",
+                           font=(FONT, 10), padx=10, pady=6)
+        widget.pack(**pack)
+        return widget
+
+    def card(self, parent, **pack):
+        frame = tk.Frame(parent, bg=PANEL, padx=16, pady=12,
+                         highlightthickness=1, highlightbackground=LINE)
+        frame.pack(**pack)
+        return frame
 
     def show_vault(self):
         self.new_frame()
-        band = tk.Frame(self.frame, bg=INK, padx=18, pady=12)
-        band.pack(fill="x")
-        tk.Label(band, text="PassGuard", bg=INK, fg="white", font=(FONT, 16, "bold")).pack(side="left")
-        self.button(band, "Verrouiller", self.lock, side="right")
-        top = ttk.Frame(self.frame, padding=(16, 14, 16, 8))
-        top.pack(fill="x")
-        ttk.Label(top, text="Rechercher").pack(side="left", padx=(0, 8))
+        self.only_risks = False
+        side = tk.Frame(self.frame, bg=INK, width=self.px(200), padx=14, pady=24)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        self.label(side, "🔐", 30, bg=INK, anchor="center")
+        self.label(side, "PassGuard", 17, bold=True, bg=INK, anchor="center")
+        self.label(side, "Coffre chiffré", 9, MUTED, bg=INK, anchor="center", pady=(0, 24))
+        for text, command in (("🏠  Coffre", lambda: self.filter(False)),
+                              ("🎲  Générer", self.new_password),
+                              ("🛡  À corriger", lambda: self.filter(True)),
+                              ("⚙  Mot de passe maître", self.change_master),
+                              ("ℹ  À propos", self.about)):
+            self.flat(side, text, command, INK, fill="x", pady=2).config(anchor="w")
+        self.flat(side, "🔒  Verrouiller", self.lock, PANEL, side="bottom", fill="x")
+
+        main = tk.Frame(self.frame, bg=PALE, padx=20, pady=18)
+        main.pack(side="left", fill="both", expand=True)
+        self.label(main, "Bon retour 👋", 20, bold=True, bg=PALE)
+        self.label(main, "Votre coffre est déverrouillé.", 10, MUTED, bg=PALE)
+        stats = tk.Frame(main, bg=PALE)
+        stats.pack(fill="x", pady=14)
+        self.stats = []
+        for title, color in (("Mots de passe", "#6ea8ff"), ("Faibles", RED),
+                             ("Réutilisés", AMBER), ("Score de sécurité", GREEN)):
+            box = self.card(stats, side="left", fill="x", expand=True, padx=(0, 10))
+            self.stats.append(self.label(box, "0", 22, color, True))
+            self.label(box, title, 9, MUTED)
+
+        right = tk.Frame(main, bg=PALE, width=self.px(250))
+        right.pack(side="right", fill="y")
+        right.pack_propagate(False)
+        generator = self.card(right, fill="x")
+        self.label(generator, "✨ Mot de passe fort", 12, bold=True)
+        self.generated = tk.StringVar(value=generate())
+        tk.Entry(generator, textvariable=self.generated, state="readonly", readonlybackground=INK,
+                 fg=TEXT, relief="flat", font=("Consolas", 11)).pack(fill="x", pady=10, ipady=7)
+        self.flat(generator, "Générer un nouveau", self.new_password, TEAL, fill="x")
+        self.flat(generator, "Copier", lambda: self.put_clipboard(self.generated.get()),
+                  fill="x", pady=(4, 0))
+        alert = self.card(right, fill="x", pady=12)
+        self.alert = self.label(alert, "", 10)
+
+        table = self.card(main, side="left", fill="both", expand=True, padx=(0, 12))
+        top = tk.Frame(table, bg=PANEL)
+        top.pack(fill="x", pady=(0, 8))
+        self.label(top, "Mes mots de passe", 13, bold=True, side="left")
+        self.flat(top, "+ Ajouter", self.add, TEAL, side="right")
         self.query = tk.StringVar()
         self.query.trace_add("write", lambda *_: self.refresh())
-        ttk.Entry(top, textvariable=self.query, width=28).pack(side="left")
-        self.button(top, "+ Nouvelle entrée", self.add, "Accent.TButton", "right")
-        self.status = ttk.Label(self.frame, foreground=MUTED, padding=(16, 0, 16, 10))
-        self.status.pack(side="bottom", anchor="w")
-        bar = ttk.Frame(self.frame, padding=(13, 8))
-        bar.pack(side="bottom", fill="x")
-        self.button(bar, "Copier le mot de passe", self.copy, "Accent.TButton")
-        self.button(bar, "Afficher", self.show)
-        self.button(bar, "Modifier", self.edit)
-        self.button(bar, "Supprimer", self.delete, "Danger.TButton", "right")
-        self.table = ttk.Treeview(self.frame, columns=("name", "user", "audit"),
-                                  show="headings", selectmode="browse")
-        for column, title in (("name", "Nom"), ("user", "Identifiant"), ("audit", "Sécurité")):
-            self.table.heading(column, text=title, anchor="w")
-            self.table.column(column, width=self.px(180))
-        self.table.tag_configure("risk", foreground="#a34a00")
-        self.table.pack(fill="both", expand=True, padx=16)
-        self.table.bind("<Double-1>", lambda e: self.table.identify_row(e.y) and self.copy())
+        self.label(table, "🔍 Rechercher", 9, MUTED)
+        ttk.Entry(table, textvariable=self.query).pack(fill="x", pady=(2, 8))
+        canvas = tk.Canvas(table, bg=PANEL, highlightthickness=0)
+        scroll = ttk.Scrollbar(table, command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(fill="both", expand=True)
+        canvas.configure(yscrollcommand=scroll.set)
+        self.rows = tk.Frame(canvas, bg=PANEL)
+        window = canvas.create_window(0, 0, window=self.rows, anchor="nw")
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window, width=e.width))
+        self.rows.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+        self.bind_all("<MouseWheel>", lambda e: canvas.winfo_exists() and
+                      self.rows.winfo_height() > canvas.winfo_height() and
+                      canvas.yview_scroll(-e.delta // 120, "units"))
         self.refresh()
 
     def refresh(self):
-        self.table.delete(*self.table.get_children())
-        problems, names = self.vault.audit(), self.vault.list()
+        for row in self.rows.winfo_children():
+            row.destroy()
+        names, problems = self.vault.list(), self.vault.audit()
+        weak = sum("faible" in p for p in problems.values())
+        reused = sum("réutilisé" in p for p in problems.values())
+        score = f"{round(100 * (len(names) - len(problems)) / len(names))} %" if names else "—"
+        for widget, value in zip(self.stats, (len(names), weak, reused, score)):
+            widget.config(text=value)
+        self.alert.config(text=f"⚠ Alerte de sécurité\n{weak} faible(s), {reused} réutilisé(s)"
+                          if problems else "✓ Aucun problème détecté",
+                          fg=RED if problems else GREEN, justify="left")
         query = self.query.get().lower()
         for name in names:
-            if query in name.lower():
-                issues = ", ".join(problems.get(name, []))
-                self.table.insert("", "end", iid=name, tags=("risk",) if issues else (),
-                                  values=(name, self.vault.get(name)["username"],
-                                          "⚠ " + issues if issues else "✓ correct"))
-        self.status.config(text=f"{len(names)} entrée(s), {len(problems)} à corriger. "
-                                "Double-cliquez sur une ligne pour copier son mot de passe."
-                           if names else "Coffre vide. Cliquez sur « + Nouvelle entrée ».")
+            if query not in name.lower() or (self.only_risks and name not in problems):
+                continue
+            entry = self.vault.get(name)
+            if "faible" in problems.get(name, []):
+                level, color = "Faible", RED
+            elif name in problems or len(entry["password"]) < 16:
+                level, color = "Moyen", AMBER
+            else:
+                level, color = "Fort", GREEN
+            row = tk.Frame(self.rows, bg=PANEL, pady=6)
+            row.pack(fill="x")
+            tk.Label(row, text=name[0].upper(), bg=TEAL, fg=TEXT, width=3,
+                     font=(FONT, 12, "bold"), pady=5).pack(side="left", padx=(0, 10))
+            for icon, action in (("🗑", self.delete), ("✏", self.edit),
+                                 ("📋", self.copy), ("👁", self.show)):
+                self.flat(row, icon, lambda n=name, a=action: self.run(n, a), side="right")
+            self.label(row, f"● {level}", 9, color, True, side="right", padx=8)
+            self.label(row, name, 11, bold=True)
+            self.label(row, entry["username"], 9, MUTED)
+            tk.Frame(self.rows, bg=LINE, height=1).pack(fill="x")
+        if not self.rows.winfo_children():
+            self.label(self.rows, "Aucune entrée à afficher.", 10, MUTED, pady=30)
+
+    def run(self, name, action):
+        self.current = name
+        action()
 
     def selected(self):
-        selection = self.table.selection()
-        if not selection:
-            messagebox.showinfo("PassGuard", "Sélectionnez d'abord une entrée.")
-            return None
-        return selection[0]
+        return self.current
+
+    def filter(self, only_risks):
+        self.only_risks = only_risks
+        self.refresh()
+
+    def new_password(self):
+        self.generated.set(generate())
+
+    def change_master(self):
+        first = simpledialog.askstring("PassGuard", "Nouveau mot de passe maître :", show="•", parent=self)
+        if not first or not self.vault:
+            return
+        second = simpledialog.askstring("PassGuard", "Confirmez :", show="•", parent=self)
+        if first != second or not self.vault:
+            return messagebox.showerror("PassGuard", "Les mots de passe ne correspondent pas.")
+        try:
+            self.vault.change_master(first)
+        except VaultError as error:
+            return messagebox.showerror("PassGuard", str(error))
+        messagebox.showinfo("PassGuard", "Mot de passe maître modifié.")
+
+    def about(self):
+        messagebox.showinfo("À propos", "PassGuard\nPython, Argon2id et AES-256-GCM.\n"
+                                        "Projet d'apprentissage.")
 
     def add(self):
         result = EntryDialog(self, "Ajouter").result
@@ -201,11 +302,14 @@ class App(tk.Tk):
 
     def copy(self):
         if name := self.selected():
-            self.clipboard_clear()
-            self.copied = self.vault.get(name)["password"]
-            self.clipboard_append(self.copied)
-            self.after(30000, self.clear_clipboard)
-            messagebox.showinfo("PassGuard", "Copié. Effacement dans 30 secondes.")
+            self.put_clipboard(self.vault.get(name)["password"])
+
+    def put_clipboard(self, text):
+        self.clipboard_clear()
+        self.copied = text
+        self.clipboard_append(text)
+        self.after(30000, self.clear_clipboard)
+        messagebox.showinfo("PassGuard", "Copié. Effacement dans 30 secondes.")
 
     def clear_clipboard(self):
         try:
