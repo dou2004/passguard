@@ -24,8 +24,8 @@ def main() -> None:
             print(generate(args.length))
             return
         if args.command == "gui":
-            from .gui import App
-            App().mainloop()
+            from .gui import main as run_gui
+            run_gui()
             return
         master = getpass.getpass("Mot de passe maître : ")
         if args.command == "init" and master != getpass.getpass("Confirmer : "):
