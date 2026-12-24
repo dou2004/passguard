@@ -15,9 +15,13 @@ Gestionnaire de mots de passe chiffré en ligne de commande (projet d'apprentiss
     python -m passguard update github
     python -m passguard audit
     python -m passguard passwd
-    python -m passguard web      # interface sur http://127.0.0.1:5000
+    python -m passguard gui      # application de bureau
 
-L'interface web est locale uniquement (HTTP sur 127.0.0.1) et se verrouille après 5 minutes d'inactivité, à la requête suivante. Ne l'exposez pas sur un réseau.
+## Créer le .exe (Windows)
+    pip install pyinstaller
+    pyinstaller --onefile --windowed --name PassGuard --paths . passguard/gui.py
+
+L'application est dans `dist/PassGuard.exe` ; son coffre est dans `PassGuard/vault.db` du dossier utilisateur. L'historique du presse-papiers de Windows peut conserver un mot de passe copié.
 
 ## Tests
     python -m pytest

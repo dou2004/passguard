@@ -28,7 +28,7 @@ class Vault:
             raise VaultError("Coffre introuvable. Lancez d'abord : init")
         if create and len(master) < 12:
             raise VaultError("Mot de passe maître trop court (12 caractères minimum).")
-        self.db = sqlite3.connect(path)
+        self.db = sqlite3.connect(path, check_same_thread=False)
         if create:
             salt = os.urandom(16)
             self.aes = AESGCM(derive_key(master, salt))

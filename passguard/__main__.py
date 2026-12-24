@@ -12,7 +12,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init")
     sub.add_parser("list")
-    for command in ("audit", "passwd", "web"):
+    for command in ("audit", "passwd", "gui"):
         sub.add_parser(command)
     for command in ("add", "get", "update", "delete"):
         sub.add_parser(command).add_argument("name")
@@ -23,10 +23,9 @@ def main() -> None:
         if args.command == "generate":
             print(generate(args.length))
             return
-        if args.command == "web":
-            from .web import create_app
-            print("Ouvrez http://127.0.0.1:5000 (Ctrl+C pour arrêter)")
-            create_app(args.vault).run(host="127.0.0.1", port=5000, threaded=False)
+        if args.command == "gui":
+            from .gui import App
+            App().mainloop()
             return
         master = getpass.getpass("Mot de passe maître : ")
         if args.command == "init" and master != getpass.getpass("Confirmer : "):
