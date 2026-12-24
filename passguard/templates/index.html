@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PassGuard</title>
+<style>
+  :root { color-scheme: light dark; --accent: light-dark(#1d5c63, #7fd1c7); --line: light-dark(#c5d3d4, #35474a); }
+  body { font: 16px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { color: var(--accent); border-bottom: 4px double var(--line); }
+  input, button { font: inherit; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 3px; }
+  button { cursor: pointer; color: var(--accent); }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; }
+  li { display: flex; gap: .5rem; justify-content: space-between; flex-wrap: wrap; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+  ul { padding: 0; }
+  .warn { color: light-dark(#a33b00, #ffb27a); }
+  code { overflow-wrap: anywhere; }
+</style>
+<h1>PassGuard</h1>
+{% if message %}<p role="status">{{ message }}</p>{% endif %}
+{% if not unlocked %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="password" name="master" placeholder="Mot de passe maître" required autofocus>
+  <button name="action" value="unlock">Déverrouiller</button>
+</form>
+{% else %}
+{% if revealed %}
+<p><strong>{{ revealed.name }}</strong><br>Identifiant : <code>{{ revealed.username }}</code><br>
+Mot de passe : <code>{{ revealed.password }}</code></p>
+{% endif %}
+<h2>Ajouter une entrée</h2>
+<form method="post" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="name" placeholder="Nom" required>
+  <input name="username" placeholder="Identifiant">
+  <input type="password" name="password" placeholder="Vide = généré" autocomplete="new-password">
+  <button name="action" value="add">Ajouter</button>
+</form>
+<h2>Mes entrées</h2>
+<ul>
+{% for name in entries %}
+  <li>
+    <span>{{ name }} <small class="warn">{{ problems.get(name, [])|join(", ") }}</small></span>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="name" value="{{ name }}">
+      <button name="action" value="show">Afficher</button>
+      <button name="action" value="delete">Supprimer</button>
+    </form>
+  </li>
+{% else %}
+  <li>Aucune entrée. Ajoutez-en une ci-dessus.</li>
+{% endfor %}
+</ul>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button name="action" value="lock">Verrouiller le coffre</button>
+</form>
+{% endif %}
+</html>

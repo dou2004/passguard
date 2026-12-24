@@ -71,6 +71,46 @@ class Vault:
         except InvalidTag:
             raise VaultError("Entrée altérée.") from None
 
+    def update(self, name: str, username: str, password: str) -> None:
+        data = json.dumps({"username": username, "password": password}).encode()
+        with self.db:
+            cursor = self.db.execute("UPDATE entries SET data = ? WHERE name = ?",
+                                     (self._encrypt(data, name.encode()), name))
+            if not cursor.rowcount:
+                raise VaultError("Entrée introuvable.")
+
+    def change_master(self, new_master: str) -> None:
+        if len(new_master) < 12:
+            raise VaultError("Mot de passe maître trop court (12 caractères minimum).")
+        entries = {name: self.get(name) for name in self.list()}
+        old_aes, salt = self.aes, os.urandom(16)
+        self.aes = AESGCM(derive_key(new_master, salt))
+        try:
+            with self.db:  # tout ou rien
+                self.db.execute("UPDATE meta SET salt = ?, verifier = ?",
+                                (salt, self._encrypt(CHECK, b"meta")))
+                for name, entry in entries.items():
+                    self.db.execute("UPDATE entries SET data = ? WHERE name = ?",
+                                    (self._encrypt(json.dumps(entry).encode(), name.encode()), name))
+        except Exception:
+            self.aes = old_aes
+            raise
+
+    def audit(self) -> dict[str, list[str]]:
+        problems, seen = {}, {}
+        for name in self.list():
+            password = self.get(name)["password"]
+            seen.setdefault(password, []).append(name)
+            kinds = sum(any(test(c) for c in password) for test in
+                        (str.islower, str.isupper, str.isdigit, lambda c: not c.isalnum()))
+            if len(password) < 12 or kinds < 3:
+                problems.setdefault(name, []).append("faible")
+        for names in seen.values():
+            if len(names) > 1:
+                for name in names:
+                    problems.setdefault(name, []).append("réutilisé")
+        return problems
+
     def list(self) -> list[str]:
         return [r[0] for r in self.db.execute("SELECT name FROM entries ORDER BY name")]
 

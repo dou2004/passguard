@@ -36,3 +36,17 @@ def test_no_plaintext_on_disk(path):
 
 def test_generate():
     assert len(generate(24)) == 24
+
+
+def test_update_audit_change_master(path):
+    vault = Vault(path, MASTER)
+    vault.add("a", "u", "abc")
+    vault.add("b", "u", "abc")
+    assert vault.audit()["a"] == ["faible", "réutilisé"]
+    vault.update("b", "u", "Long-Mot-De-Passe-42")
+    assert vault.audit() == {"a": ["faible"]}
+    vault.change_master("nouvelle-phrase-de-test")
+    vault.close()
+    with pytest.raises(VaultError):
+        Vault(path, MASTER)
+    assert Vault(path, "nouvelle-phrase-de-test").get("a")["password"] == "abc"

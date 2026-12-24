@@ -12,6 +12,12 @@ Gestionnaire de mots de passe chiffré en ligne de commande (projet d'apprentiss
     python -m passguard list
     python -m passguard delete github
     python -m passguard generate --length 24
+    python -m passguard update github
+    python -m passguard audit
+    python -m passguard passwd
+    python -m passguard web      # interface sur http://127.0.0.1:5000
+
+L'interface web est locale uniquement (HTTP sur 127.0.0.1) et se verrouille après 5 minutes d'inactivité, à la requête suivante. Ne l'exposez pas sur un réseau.
 
 ## Tests
     python -m pytest
