@@ -4,7 +4,6 @@
 
 Gestionnaire de mots de passe chiffré pour Windows, avec application de bureau et ligne de commande.
 
-> Projet d'apprentissage : n'y stockez pas de vrais mots de passe.
 
 ## Fonctionnalités
 - Coffre protégé par un mot de passe maître (12 caractères minimum)
